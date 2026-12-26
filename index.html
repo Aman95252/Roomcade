@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta property="og:title" content="Roomcade • Game night with friends">
+<meta name="description" content="Make a room, share a code and play seven quick games together. For 2–8 friends, right in your browser.">
+<meta name="theme-color" content="#0e0d19">
+<title>Roomcade • Game night with friends</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2369f8ce' d='M2 5h2V3h8v2h2v2h2v6h-3v-2H3v2H0V7h2z'/%3E%3Cpath d='M3 7h3v2H3zm7 0h3v2h-3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header><div class="wrap row between">
+<div class="logo"><svg width="37" height="32" viewBox="0 0 36 30" fill="currentColor"><path d="M6 0h3v3H6zm21 0h3v3h-3zM9 3h3v3H9zm15 0h3v3h-3zM6 9h3V6h18v3h3v3h3v3h3v9h-4v-6h-2v6H6v-6H4v6H0v-9h3v-3h3zM6 24h6v4H6zm18 0h6v4h-6z"/><path fill="#10101c" d="M9 12h5v6H9zm13 0h5v6h-5z"/></svg>Roomcade</div>
+<div class="row tools"><button id="guide" class="quiet"><span class="help">?</span> How to play</button><button class="square" id="sound" aria-label="Sound effects"></button></div>
+</div></header>
+<main class="wrap">
+<section id="home">
+<div class="hero">
+<canvas aria-hidden="true" id="land"></canvas>
+<div class="intro">
+<h1>Game night<span>,</span><br><span>anywhere.</span></h1>
+<p>One room, seven games, up to 8 friends.</p>
+<div class="row actions"><button class="primary" data-create><b class="plus">+</b> Create room</button><button id="join"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 5V3h10v18H10v-2M2 12h12m-5-5 5 5-5 5"/></svg>Join room</button></div>
+</div></div>
+<div class="row between line"><h2>Game library</h2><div class="filters row" id="filters"><button class="on">All games</button><button>Party</button><button>Brain</button><button>Classic</button></div></div>
+<div id="library" class="grid"></div>
+</section>
+<section id="room" hidden>
+<div class="row between roomtop"><div class="row code"><div><small>Room code</small><strong id="roomcode"></strong></div><button id="invite" class="primary">Copy invite</button></div><button id="leave" class="quiet">Leave room</button></div>
+<div class="layout">
+<div class="panel" id="play"></div>
+<aside>
+<div class="panel"><h3 id="count"></h3><div id="people"></div></div>
+<div class="panel chat"><h3>Room chat</h3><div id="log" role="log"></div>
+<form id="chat"><input aria-label="Chat message" autocomplete="off" maxlength="180" placeholder="Message the room…" required><button>Send</button></form></div>
+</aside>
+</div>
+</section>
+</main>
+<dialog id="modal"><button class="close" aria-label="Close" id="close">×</button><div id="inside"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
