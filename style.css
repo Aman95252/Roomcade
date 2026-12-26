@@ -153,3 +153,9 @@ aside .panel{padding:18px}
 }
 @media(max-width:390px){.help{display:none}.actions button{padding:10px}.meta svg{display:none}.filters button{padding:7px}.tools button{font-size:13px}.options{grid-template-columns:1fr}.options button{min-height:50px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+aside,.chat,#log,#chat,.layout>.panel{min-width:0}
+aside{grid-template-columns:minmax(0,1fr)}
+.four{grid-template-columns:repeat(7,minmax(0,1fr))}
+.four button{display:flex;flex-direction:column;align-items:stretch;justify-content:start}
+.four i{flex:none;min-width:0;aspect-ratio:1/1}
+@media(max-width:760px){.intro{padding-bottom:46vw}.hero:before{background:linear-gradient(#211b47 0%,#211b47 36%,transparent 67%)}}
