@@ -1,4 +1,12 @@
+import {chess,chessMove,ludo,ludoMove,teamNames} from './boards.mjs'
+import {shooters,initArena,input,stepArena} from './arena.mjs'
 export const games = {
+ chess:['Chess','Classic','Untimed','White starts. Select a piece and a highlighted square. Checkmate wins. Repetition and 50-move draws are automatic. In rooms the host chooses the opponent.'],
+ ludo:['Ludo','Classic','Untimed','Roll a six to enter. Race four pawns home by exact count. Stars and starts are safe. Landing on rivals elsewhere sends them back. A six or capture gives another roll. With over four players, teammates alternate turns for a shared colour.'],
+ sketch:['Sketch Rush','Party','40s each','Take turns drawing a secret word. Everyone else guesses in the guess box. The artist gets one point per correct player. Guessers earn two points, plus one for being first.'],
+ paint:['Paint Arena','Action','75 sec','Tag other players with three paint hits to score. Respawn with a short shield. Move with WASD or arrows, aim and hold the mouse to fire, or hold Space for auto-aim. On mobile, drag to move and hold Fire.'],
+ patrol:['Star Patrol','Action','75 sec','Protect the base together until time runs out. Move with WASD or arrows. Hold Space or Fire to target the closest incoming drone, or hold the mouse to shoot where you aim. On touchscreens, drag to steer.'],
+ spy:['Undercover','Party','1 min','One player is missing the word. Everyone submits a short clue, then votes for the bluffing player. Only a clear top vote catches the spy.'],
  likely:['Most Likely To','Party','2 min','Vote for the friend who fits each prompt best. The group sees the totals after everyone votes. Five prompts, just for fun.'],
  rather:['Would You Rather','Party','2 min','Pick one of two impossible choices. See how the room splits on five questions. No points, just opinions.'],
  words:['Word Rush','Words','1–2 min','Unscramble five words. The first correct guess each round gets one point. Try as often as you like.'],
@@ -90,13 +98,48 @@ export function room(){return {people:[],chat:[],game:null,selected:null,serial:
 export function join(r,id,nick,icon){
  const name=clean(nick,16)
  if(!name)return 'Enter a nickname.'
- if(r.people.length>=8)return 'This room is full.'
+ if(r.people.length>=9)return 'This room is full.'
  if(r.people.some(p=>p.name.toLowerCase()===name.toLowerCase()||p.id===id))return 'That name is taken. Try another.'
- r.people.push({id,name,icon:Number.isInteger(icon)&&icon>=0&&icon<8?icon:0,wins:0})
+ r.people.push({id,name,icon:Number.isInteger(icon)&&icon>=0&&icon<9?icon:0,wins:0})
 }
 export function remove(r,id){
  r.people=r.people.filter(p=>p.id!==id)
  if(r.game?.ids.includes(id)&&!r.game.done){r.game=null;r.notice='A player left. Pick a game to start again.'}
+}
+function sketch(g){
+ g.turn=g.number++;g.secret=g.deck[g.turn];g.ink=[];g.solved=[];g.reveal=false;g.until=Date.now()+40000
+}
+function showSketch(r){
+ const g=r.game
+ g.reveal=true;g.until=Date.now()+4500
+ if(g.number===g.ids.length)finish(r)
+}
+export function drawInk(g,id,msg){
+ if(!g||g.key!=='sketch'||g.done||g.reveal||g.ids[g.turn]!==id||msg.serial!==g.serial||msg.number!==g.number||Date.now()>=g.until)return
+ const d=msg.data
+ if(d==='clear'){g.ink=[];return true}
+ if(d==='undo'){
+  while(g.ink.length&&!g.ink.pop()[0]){}
+  return true
+ }
+ if(!Array.isArray(d)||d.length<5||d.length>45||d.length%2===0||!d.every(Number.isInteger))return
+ if(d[0]!==1&&d[0]!==0||d[1]<0||d[1]>9||![4,9,18,34].includes(d[2]))return
+ for(let j=3;j<d.length;j++)if(d[j]<0||d[j]>(j%2?800:450))return
+ if(g.ink.length>=1600)return false
+ g.ink.push(d.slice());return true
+}
+function spyPhase(r){
+ const g=r.game
+ if(g.number===1){g.number=2;g.until=Date.now()+26000;return}
+ const counts=g.ids.map((_,i)=>Object.values(g.ballots).filter(v=>v===i).length)
+ const top=Math.max(...counts)
+ const caught=counts[g.spy]===top&&counts.filter(n=>n===top).length===1
+ g.totals=counts
+ g.done=true;g.until=0
+ g.result=(caught?'Caught! ':'Escaped! ')+g.names[g.spy]+' was undercover.'
+ g.ids.forEach((id,i)=>{
+  if((i!==g.spy)===caught){g.scores[i]++;r.people.find(p=>p.id===id).wins++}
+ })
 }
 function round(g){
  const item=g.deck[g.number++]
@@ -133,7 +176,20 @@ function reveal(r){
 }
 export function tick(r){
  const g=r.game
- if(!g||!g.until||g.done||Date.now()<g.until)return false
+ if(!g||!g.until||g.done)return false
+ if(shooters.includes(g.key)){
+  if(!stepArena(g,Date.now()))return 'frame'
+  if(g.key==='paint')finish(r)
+  else{
+   g.done=true;g.until=0
+   g.result=g.sim.lives?'Base defended!':'Base overrun!'
+   if(g.sim.lives)r.people.forEach(p=>{if(g.ids.includes(p.id))p.wins++})
+  }
+  return true
+ }
+ if(Date.now()<g.until)return false
+ if(g.key==='sketch'){if(g.reveal)sketch(g);else showSketch(r);return true}
+ if(g.key==='spy'){spyPhase(r);return true}
  if(g.key==='memory'){g.open=[];g.until=0;pass(g)}
  else if(g.reveal)round(g)
  else reveal(r)
@@ -162,6 +218,7 @@ export function move(r,id,a){
  const host=r.people[0]===who,v=a.value
  if(a.type==='chat'){
   const body=clean(v,180)
+  if(body&&['sketch','spy'].includes(r.game?.key)&&!r.game.done&&!r.game.reveal&&body.toLowerCase().includes(r.game.secret))return 'Keep the secret word out of chat.'
   if(body){r.chat.push({name:who.name,body});r.chat=r.chat.slice(-40)}
   return
  }
@@ -169,9 +226,14 @@ export function move(r,id,a){
  if(host&&a.type==='select'&&!r.game&&typeof v==='string'&&Object.hasOwn(games,v)){r.selected=v;r.notice='';return}
  if(host&&a.type==='start'&&(!r.game||r.game.done)&&r.people.length>=2){
   const key=r.selected
-  if(!Object.hasOwn(games,key))return
-  const side=key==='four'?[who,r.people.find(p=>p.id===v&&p!==who)||r.people[1]]:r.people
+  if(!Object.hasOwn(games,key)||key==='spy'&&r.people.length<3)return
+  const side=['chess','four'].includes(key)?[who,r.people.find(p=>p.id===v&&p!==who)||r.people[1]]:r.people
   const g=r.game={key,serial:++r.serial,names:side.map(p=>p.name),ids:side.map(p=>p.id),scores:side.map(()=>0),turn:0,number:0}
+  if(key==='chess')g.chess=chess()
+  if(key==='ludo')g.ludo=ludo(side.length)
+  if(shooters.includes(key))initArena(g)
+  if(key==='sketch'){g.deck=mix(words);sketch(g)}
+  if(key==='spy'){g.number=1;g.spy=Math.floor(Math.random()*side.length);g.secret=mix(words)[0];g.clues={};g.ballots={};g.until=Date.now()+35000}
   if(roundSets[key]){g.deck=mix(roundSets[key]);round(g)}
   if(key==='memory'){g.deck=mix([...Array(16)].map((_,i)=>i%8));g.found=[];g.open=[]}
   if(key==='dice'){g.pot=0;g.last='Roll to begin.'}
@@ -182,6 +244,28 @@ export function move(r,id,a){
  if(!g||g.done||a.type!=='play'||g.serial!==a.serial||g.number!==a.number||g.reveal)return
  const i=g.ids.indexOf(id)
  if(i<0)return
+ if(shooters.includes(g.key)){input(g,i,v);return}
+ if(g.key==='sketch'){
+  if(i===g.turn||g.solved.includes(i)||Date.now()>=g.until)return
+  if(clean(v,32).toLowerCase()!==g.secret)return 'Keep guessing!'
+  g.scores[i]+=g.solved.length?2:3;g.scores[g.turn]++;g.solved.push(i)
+  if(g.solved.length===g.ids.length-1)showSketch(r)
+  return
+ }
+ if(g.key==='spy'){
+  if(Date.now()>=g.until){spyPhase(r);return}
+  if(g.number===1){
+   const clue=clean(v,48)
+   if(!clue||g.clues[id])return
+   if(i!==g.spy&&clue.toLowerCase().includes(g.secret))return 'Give a hint without the word.'
+   g.clues[id]=clue
+   if(Object.keys(g.clues).length===g.ids.length)spyPhase(r)
+  }else if(Number.isInteger(v)&&v!==i&&v>=0&&v<g.ids.length&&!Object.hasOwn(g.ballots,id)){
+   g.ballots[id]=v
+   if(Object.keys(g.ballots).length===g.ids.length)spyPhase(r)
+  }
+  return
+ }
  if(roundSets[g.key]){
   if(Date.now()>=g.until){reveal(r);return}
   if(g.key==='words'){
@@ -194,6 +278,24 @@ export function move(r,id,a){
   return
  }
  if(i!==g.turn||a.step!==(g.step||0)||g.until)return
+ if(g.key==='chess'){
+  if(!chessMove(g.chess,v))return
+  g.turn=g.chess.side
+  if(g.chess.end){
+   const won=g.chess.end==='Checkmate'
+   finish(r,won?[i]:[])
+   g.result=won?'Checkmate! '+g.names[i]+' wins.':g.chess.end+' · Draw'
+  }
+ }
+ if(g.key==='ludo'){
+  const l=g.ludo
+  if(!ludoMove(l,v))return
+  g.turn=l.turn
+  if(l.winner!==undefined){
+   g.done=true;g.result=teamNames[l.teams[l.winner]]+' team wins!'
+   for(const member of l.seats[l.winner])r.people.find(p=>p.id===g.ids[member]).wins++
+  }
+ }
  if(g.key==='four')four(r,i,v)
  if(g.key==='memory'&&Number.isInteger(v)&&v>=0&&v<16&&!g.open.includes(v)&&!g.found.includes(v)){
   g.open.push(v)
@@ -219,7 +321,17 @@ export function move(r,id,a){
 export function view(r,id){
  const state={...r,me:id,now:Date.now()}
  if(r.game){
-  const {deck,secret,ballots,...g}=r.game
+  const {deck,secret,ballots,spy,clues,sim,...g}=r.game
+  if(g.key==='sketch'){
+   if(g.ids[g.turn]===id||g.reveal)g.word=secret
+   g.letters=secret.length
+  }
+  if(g.key==='spy'){
+   if(g.done||g.ids.includes(id)&&g.ids[spy]!==id)g.word=secret
+   g.sent=!!clues[id];g.count=Object.keys(clues).length
+   if(g.number===2)g.hints=g.ids.map(player=>clues[player]||'No clue')
+  }
+  if(g.chess){const {history,...board}=g.chess;g.chess=board}
   if(ballots){g.voted=Object.keys(ballots).length;g.mine=ballots[id]}
   if(g.key==='memory')g.tiles=deck.map((v,i)=>g.found.includes(i)||g.open.includes(i)?v:null)
   state.game=g

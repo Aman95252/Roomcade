@@ -1,8 +1,14 @@
-import {games,clean} from './games.mjs'
-import {connect,makeCode} from './network.mjs'
-import {portrait,landscape,cover} from './art.mjs'
-const $=id=>document.getElementById(id),keys=Object.keys(games)
+import {mount,unmount,stream} from './live.mjs'
+import {arcade,localMatch,soloGames,best} from './solo.mjs'
+import {games,clean} from './games.mjs?v=3'
+import {connect,makeCode} from './network.mjs?v=3'
+import {portrait,landscape,cover} from './art.mjs?v=3'
+const $=id=>document.getElementById(id),keys=['sketch','paint','patrol','spy','chess','ludo','likely','rather','words','quiz','memory','dice','four']
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+let solo=false,soloMode=false
+const extras=['chess','ludo','sketch','spy','paint','patrol']
+const duel=k=>['chess','four'].includes(k)
+const minimum=k=>k==='spy'?3:2
 let icon=0,nick='',state,net,code='',pending=0,sound=false,ctx,toastTime,offset=0,signature='',lastLog='',filter='All games'
 try{nick=localStorage.roomcadeName||'';icon=Number(localStorage.roomcadeIcon)||0}catch{}
 function beep(hz=520){
@@ -31,23 +37,44 @@ function show(html){
 function dismiss(){$('modal').close()}
 $('close').onclick=dismiss
 $('modal').onclick=e=>{if(e.target===$('modal')&&e.clientX<$('modal').getBoundingClientRect().left)dismiss()}
-$('modal').onclose=()=>{if(!state){pending++;net?.close();net=null}}
-$('guide').onclick=()=>show('<h2>How to play</h2><p><b class="mint">1. Create a room.</b><br>Pick a nickname and avatar. Keep the host tab open while you play.</p><p><b class="mint">2. Invite friends.</b><br>Send the invite link or eight-character code to up to seven friends. Anyone with the code can join.</p><p><b class="mint">3. Pick a game.</b><br>The host picks and starts each game. New arrivals can watch until the next game. Competitive wins carry over for the session.</p><button class="primary" data-ok>Got it</button>')
+$('modal').onclose=()=>{if(!state&&!solo){pending++;net?.close();net=null}}
+$('guide').onclick=()=>show('<h2>How to play</h2><p><b class="mint">1. Create a room.</b><br>Pick a nickname and avatar. Keep the host tab open while you play.</p><p><b class="mint">2. Invite friends.</b><br>Send the invite link or eight-character code to up to eight friends. Anyone with the code can join.</p><p><b class="mint">3. Pick a game.</b><br>The host picks and starts each game. New arrivals can watch until the next game. Competitive wins carry over for the session.</p><button class="primary" data-ok>Got it</button>')
 const users='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 5 0 0114 0v2M16 4a3.5 3.5 0 010 7m2 3q4 1 4 6"/></svg>'
-const meta=k=>'<span class="meta">'+users+(k==='four'?'2':'2–8')+' players<i></i>'+games[k][2]+'</span>'
+const meta=k=>'<span class="meta">'+users+(duel(k)?'2':minimum(k)+'–9')+' players<i></i>'+games[k][2]+'</span>'
 function cards(el,all){
- el.innerHTML=all.map(k=>'<button class="card" data-game="'+k+'"><canvas aria-hidden="true"></canvas><span class="title">'+(games[k]?.[0]||'Surprise me')+'</span>'+(games[k]?meta(k):'<span class="meta">Pick a random game</span>')+'</button>').join('')
+ el.innerHTML=all.map(k=>'<button class="card" '+(soloMode&&el.id==='library'?'data-solo':'data-game')+'="'+k+'"><canvas aria-hidden="true"></canvas><span class="title">'+(soloMode&&el.id==='library'?soloGames[k][0]:games[k]?.[0]||'Surprise me')+'</span>'+(soloMode&&el.id==='library'?'<span class="meta">'+(['chess','ludo'].includes(k)?'Vs computer':'Solo')+' · Best '+best(k)+'</span>':games[k]?meta(k):'<span class="meta">Pick a random game</span>')+'</button>').join('')
  el.querySelectorAll('canvas').forEach((c,i)=>cover(c,all[i]))
 }
 function library(){
- const index=['All games','Party','Brain','Classic'].indexOf(filter)
- cards($('library'),[keys.concat('random'),keys.slice(0,2),keys.slice(2,5),keys.slice(5)][index])
+ $('libraryTitle').textContent=soloMode?'Solo arcade':'Game library'
+ $('filters').hidden=soloMode
+ $('soloToggle').textContent=soloMode?'Room games':'Play solo'
+ const groups={Party:['sketch','spy','likely','rather'],Action:['paint','patrol'],Brain:['words','quiz','memory'],Classic:['chess','ludo','dice','four']}
+ cards($('library'),soloMode?Object.keys(soloGames):groups[filter]||keys.concat('random'))
 }
 $('filters').onclick=e=>{
  const b=e.target.closest('button');if(!b)return
  $('filters').querySelector('.on').classList.remove('on');b.classList.add('on');filter=b.textContent;library()
 }
 landscape($('land'));library()
+function switchMode(){
+ soloMode=!soloMode;library()
+ $('libraryTitle').scrollIntoView({block:'start',behavior:'smooth'})
+}
+$('soloToggle').onclick=switchMode
+$('soloHero').onclick=()=>{if(!soloMode)switchMode();else $('libraryTitle').scrollIntoView({behavior:'smooth'})}
+function playSolo(k){
+ solo=true;signature='';lastLog=''
+ $('home').hidden=true;$('room').hidden=false;$('room').classList.add('solo')
+ $('leave').textContent='Exit solo';window.scrollTo(0,0)
+ if(k==='hop'||k==='dodge'){
+  $('room').classList.add('mini')
+  net=arcade($('play'),k,reset)
+ }else{
+  net=localMatch(k,render,stream,warn)
+  net.act({type:'start'})
+ }
+}
 function preview(k){
  show('<canvas class="cover" id="detail"></canvas><h2>'+games[k][0]+'</h2>'+meta(k)+'<p>'+games[k][3]+'</p><button class="primary" data-create="'+k+'">Create room</button>')
  cover($('detail'),k)
@@ -80,7 +107,7 @@ function enter(host,selected){
    else{button.disabled=false;button.textContent=title;alert.textContent=t}
   }
   try{
-   const connection=await connect({host,code,nick,icon,selected,error,warn,render:s=>{if(task===pending)render(s)}})
+   const connection=await connect({host,code,nick,icon,selected,error,warn,stream,render:s=>{if(task===pending)render(s)}})
    if(task!==pending)connection.close();else net=connection
   }catch(err){error(err.message)}
  }
@@ -90,11 +117,13 @@ function chooseIcon(i){
  $('icons').querySelectorAll('button').forEach((b,j)=>{b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',i===j)})
 }
 function reset(){
+ unmount();const wasSolo=solo;solo=false
+ $('room').classList.remove('solo','mini');$('leave').textContent='Leave room'
  pending++;net?.close();net=null;state=null;signature='';lastLog='';dismiss()
- $('home').hidden=false;$('room').hidden=true;$('chat').reset();history.replaceState(null,'',location.pathname);window.scrollTo(0,0)
+ $('home').hidden=false;$('room').hidden=true;$('chat').reset();history.replaceState(null,'',location.pathname);window.scrollTo(0,0);if(wasSolo){library();$('libraryTitle').scrollIntoView()}
 }
 const amHost=()=>state?.me==='host'
-$('leave').onclick=()=>show('<h2>'+(amHost()?'End room?':'Leave room?')+'</h2><p>'+(amHost()?'Everyone will disconnect and the scores will be cleared.':'You’ll lose your current score. Leaving an active game will stop it for the group.')+'</p><div class="row"><button data-ok>Stay</button><button class="primary" style="margin:0" data-confirm>Leave room</button></div>')
+$('leave').onclick=()=>solo?reset():show('<h2>'+(amHost()?'End room?':'Leave room?')+'</h2><p>'+(amHost()?'Everyone will disconnect and the scores will be cleared.':'You’ll lose your current score. Leaving an active game will stop it for the group.')+'</p><div class="row"><button data-ok>Stay</button><button class="primary" style="margin:0" data-confirm>Leave room</button></div>')
 $('invite').onclick=async()=>{
  try{await navigator.clipboard.writeText(location.href);warn('Invite link copied!')}
  catch{show('<h2>Share this invite</h2><p>Copy the link and send it to friends.</p><input readonly id="link" value="'+esc(location.href)+'">');$('link').select()}
@@ -103,23 +132,32 @@ $('chat').onsubmit=e=>{e.preventDefault();const t=e.target.querySelector('input'
 function render(s){
  if(!state){
   dismiss();$('home').hidden=true;$('room').hidden=false;$('roomcode').textContent=code
-  history.replaceState(null,'','#'+code);window.scrollTo(0,0)
+  if(!solo)history.replaceState(null,'','#'+code);window.scrollTo(0,0)
  }else if(s.people.length>state.people.length||s.game?.number!==state.game?.number)beep(790)
  state=s;offset=Date.now()-s.now
  const names=s.people.map((p,i)=>'<div class="person"><canvas></canvas><div>'+esc(p.name)+(p.id===s.me?' (you)':'')+'<small>'+(i?'Player':'Host')+'</small></div><strong>'+p.wins+' W</strong></div>').join('')
- $('count').textContent='Players · '+s.people.length+'/8'
+ $('count').textContent='Players · '+s.people.length+'/9'
  $('people').innerHTML=names
  $('people').querySelectorAll('canvas').forEach((c,i)=>portrait(c,s.people[i].icon))
  const messages=s.chat.map(t=>'<div><b>'+esc(t.name)+'</b>'+esc(t.body)+'</div>').join('')||'<small>No messages yet. Say hi!</small>'
  if(messages!==lastLog){lastLog=messages;$('log').innerHTML=messages;$('log').scrollTop=$('log').scrollHeight}
- const sig=JSON.stringify([s.selected,s.game,s.notice,s.game&&!s.game.done?null:s.people])
+ const g=s.game
+ let signatureGame=g
+ if(g&&!g.done){
+  if(g.frame)signatureGame=[g.serial]
+  if(g.key==='sketch')signatureGame=[g.serial,g.number,g.solved.includes(g.ids.indexOf(s.me)),g.reveal]
+  if(g.key==='spy'&&g.number===1)signatureGame=[g.serial,g.number,g.sent]
+ }
+ const sig=JSON.stringify([s.selected,signatureGame,s.notice,s.game&&!s.game.done?null:s.people])
  if(signature!==sig){signature=sig;drawPlay()}
+ if(g&&$('liveCount'))$('liveCount').textContent=g.key==='sketch'?g.solved.length+' guessed correctly':g.count+' / '+g.ids.length+' clues submitted'
 }
 const lobby='<button data-lobby>Game library</button>'
 function rival(){
- return state.selected==='four'&&state.people.length>2?'<div class="row"><label for="rival">Opponent</label><select id="rival">'+state.people.slice(1).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div>':''
+ return duel(state.selected)&&state.people.length>2?'<div class="row"><label for="rival">Opponent</label><select id="rival">'+state.people.slice(1).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div>':''
 }
 function drawPlay(){
+ unmount()
  const el=$('play'),s=state,g=s.game,k=s.selected,host=amHost()
  if(!k){
   el.innerHTML='<h2>'+(host?'Choose a game':'Game library')+'</h2><p>'+esc(s.notice||(host?(s.people.length<2?'Invite a friend or pick a game while you wait.':'Everyone here? Choose a game to play together.'):'Waiting for the host to choose. Tap a game to read its rules.'))+'</p><div class="grid" id="choices"></div>'
@@ -127,14 +165,15 @@ function drawPlay(){
  }
  const info=games[k]
  if(!g){
-  el.innerHTML='<div class="focus center"><canvas id="featured"></canvas><h2>'+info[0]+'</h2><p>'+info[3]+'</p>'+(host?rival()+'<div class="row">'+lobby+'<button class="primary" data-start '+(s.people.length<2?'disabled':'')+'>Start game</button></div>'+(s.people.length<2?'<small>Waiting for one more player. Share the invite above.</small>':''):'<small>Waiting for the host to start…</small>')+'</div>'
+  el.innerHTML='<div class="focus center"><canvas id="featured"></canvas><h2>'+info[0]+'</h2><p>'+info[3]+'</p>'+(host?rival()+'<div class="row">'+lobby+'<button class="primary" data-start '+(s.people.length<minimum(k)?'disabled':'')+'>Start game</button></div>'+(s.people.length<minimum(k)?'<small>Needs '+minimum(k)+' players. Share the invite above.</small>':''):'<small>Waiting for the host to start…</small>')+'</div>'
   cover($('featured'),k);return
  }
  const me=g.ids.indexOf(s.me),turn=g.turn===me,can=turn&&!g.until&&!g.done
  const voting=k==='likely'||k==='rather'
  let html='<div class="row between"><h3>'+info[0]+'</h3><button class="quiet" data-rules>Rules</button></div><div class="center stage">'
  if(me<0)html+='<p>You’re watching this game.</p>'
- if(g.number){
+ if(extras.includes(k))html+='<div id="extra"></div>'
+ else if(g.number){
   html+='<div class="row between"><small>Round '+g.number+' / 5</small><span class="timer" id="time"></span></div>'
   if(k==='words'){
    html+='<h2 class="word">'+esc(g.prompt)+'</h2>'
@@ -153,10 +192,12 @@ function drawPlay(){
   if(k==='four')html+='<div class="four">'+Array.from({length:7},(_,x)=>'<button aria-label="Column '+(x+1)+'" data-move="'+x+'" '+(!can||g.board[x]?'disabled':'')+'>'+Array.from({length:6},(_,y)=>'<i class="d'+g.board[y*7+x]+(g.line?.includes(y*7+x)?' win':'')+'"></i>').join('')+'</button>').join('')+'</div><p><i class="chip d1"></i> '+esc(g.names[0])+' &nbsp; <i class="chip d2"></i> '+esc(g.names[1])+'</p>'
   if(k==='dice')html+='<div class="die">'+String.fromCodePoint(9855+(g.die||5))+'</div><p>'+esc(g.last)+'</p>'+(!g.done?'<h3>Turn points · '+g.pot+'</h3><p>Bank 30 to win. A 1 loses this turn’s points.</p><div class="row"><button class="primary" data-move="roll" '+(!can?'disabled':'')+'>Roll</button><button data-move="bank" '+(!can||!g.pot?'disabled':'')+'>Bank '+g.pot+'</button></div>':'')
  }
- if(!voting&&k!=='four')html+='<div class="row score">'+g.names.map((n,i)=>'<span>'+esc(n)+' <b>'+g.scores[i]+'</b></span>').join('')+'</div>'
+ if(!voting&&(!extras.includes(k)||k==='sketch')&&k!=='four')html+='<div class="row score">'+g.names.map((n,i)=>'<span>'+esc(n)+' <b>'+g.scores[i]+'</b></span>').join('')+'</div>'
  if(g.done)html+='<div class="result"><h2>'+esc(g.result)+'</h2>'+(host?'':'Waiting for the host.')+'</div>'+(host?rival()+'<div class="row">'+lobby+'<button class="primary" data-start>Play again</button></div>':'')
- else if(host)html+='<div class="row"><button class="quiet" data-end>End game</button></div>'
- el.innerHTML=html+'</div>';timer()
+ else if(host&&!solo)html+='<div class="row"><button class="quiet" data-end>End game</button></div>'
+ el.innerHTML=html+'</div>'
+ if($('extra'))mount($('extra'),g,me,send,data=>net.act({type:'ink',serial:g.serial,number:g.number,data}),esc,()=>Date.now()-offset)
+ timer()
  const guess=$('guess')
  if(guess){
   const field=guess.querySelector('input')
@@ -180,6 +221,7 @@ document.addEventListener('click',e=>{
  if('icon' in d)chooseIcon(+d.icon)
  if('confirm' in d)reset()
  if('create' in d)enter(true,d.create)
+ if('solo' in d)playSolo(d.solo)
  if('game' in d){
   const key=d.game==='random'?keys[Math.floor(Math.random()*keys.length)]:d.game
   if(!state)preview(key)
@@ -189,7 +231,7 @@ document.addEventListener('click',e=>{
  if('rules' in d)rules(state.selected)
  if('start' in d)net.act({type:'start',value:$('rival')?.value})
  if('end' in d)show('<h2>End this game?</h2><p>You’ll return to the library together. Previous wins are kept.</p><div class="row"><button data-ok>Keep playing</button><button data-lobby>End game</button></div>')
- if('lobby' in d){dismiss();net.act({type:'lobby'})}
+ if('lobby' in d){dismiss();if(solo){reset();return}net.act({type:'lobby'})}
  if('move' in d)send(isNaN(+d.move)?d.move:+d.move)
 })
 function rules(key){show('<h2>'+games[key][0]+'</h2><p>'+games[key][3]+'</p><button class="primary" data-ok>Got it</button>')}

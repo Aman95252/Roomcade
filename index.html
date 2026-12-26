@@ -2,13 +2,13 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta property="og:title" content="Roomcade • Game night with friends">
-<meta name="description" content="Make a room, share a code and play seven quick games together. For 2–8 friends, right in your browser.">
+<meta name="description" content="Make a room, share a code and play thirteen games together. For 2–9 friends, right in your browser.">
 <meta name="theme-color" content="#0e0d19">
 <title>Roomcade • Game night with friends</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%2369f8ce' d='M2 5h2V3h8v2h2v2h2v6h-3v-2H3v2H0V7h2z'/%3E%3Cpath d='M3 7h3v2H3zm7 0h3v2h-3z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./style.css?v=2">
-<script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script type="module" src="./app.mjs"></script>
+<link rel="stylesheet" href="./style.css?v=3"><link rel="stylesheet" href="./play.css">
+<script async src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body>
 <header><div class="wrap row between">
@@ -21,10 +21,10 @@
 <canvas aria-hidden="true" id="land"></canvas>
 <div class="intro">
 <h1>Game night<span>,</span><br><span>anywhere.</span></h1>
-<p>One room, seven games, up to 8 friends.</p>
-<div class="row actions"><button class="primary" data-create><b class="plus">+</b> Create room</button><button id="join"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 5V3h10v18H10v-2M2 12h12m-5-5 5 5-5 5"/></svg>Join room</button></div>
+<p>13 room games · Up to 9 players · 5 solo games</p>
+<div class="row actions"><button class="primary" data-create><b class="plus">+</b> Create room</button><button id="join"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 5V3h10v18H10v-2M2 12h12m-5-5 5 5-5 5"/></svg>Join room</button></div><button id="soloHero" class="quiet">Play solo</button>
 </div></div>
-<div class="row between line"><h2>Game library</h2><div class="filters row" id="filters"><button class="on">All games</button><button>Party</button><button>Brain</button><button>Classic</button></div></div>
+<div class="row between line"><div class="row"><h2 id="libraryTitle">Game library</h2><button id="soloToggle">Play solo</button></div><div class="filters row" id="filters"><button class="on">All games</button><button>Party</button><button>Action</button><button>Brain</button><button>Classic</button></div></div>
 <div id="library" class="grid"></div>
 </section>
 <section id="room" hidden>

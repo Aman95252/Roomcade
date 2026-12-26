@@ -1,0 +1,47 @@
+#soloHero{color:var(--mint);padding:9px 0;margin-top:10px;font-size:15px}
+#soloHero:hover{background:none;border-color:transparent}
+#soloToggle{padding:8px 14px;border-radius:22px;background:#302752;color:#d4c2ff;font-size:14px}
+#libraryTitle{scroll-margin-top:24px}
+.filters{flex-wrap:wrap}
+.solo aside,.solo .code,.mini .roomtop{display:none}
+.solo .layout{display:block;max-width:830px;margin:auto}
+.solo .roomtop{max-width:830px;margin:0 auto 6px;justify-content:flex-end}
+#restart{margin:14px auto}
+#extra{min-width:0}
+#extra h3{overflow-wrap:anywhere}
+.arena,.paper{width:100%;display:block;aspect-ratio:auto;border-radius:12px;margin:10px auto 16px;touch-action:none;user-select:none;-webkit-touch-callout:none;image-rendering:auto}
+.arena{background:#142033;cursor:crosshair;border:1px solid #48436b}
+.paper{background:white;cursor:crosshair}
+.toolsdraw{margin:12px auto}
+.toolsdraw input,.clue input{flex:1;min-width:0}
+.swatches{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:14px auto}
+.swatches button{width:32px;height:32px;border:2px solid #ffffff40;border-radius:50%;padding:0;color:#1c1832}
+.swatches .active{outline:2px solid var(--mint);outline-offset:2px}
+.fire{touch-action:none;user-select:none;-webkit-user-select:none;min-height:56px;min-width:94px}
+.control small{text-align:left}
+#extra .control,#extra .between{justify-content:space-between}
+#extra .liveScore{gap:5px;margin:14px auto}
+.liveScore span{font-size:14px;padding:6px 10px}
+.chess,.ludo{width:min(100%,480px);margin:16px auto;aspect-ratio:1;display:grid;border-radius:9px;overflow:hidden;container-type:inline-size;box-shadow:0 0 0 3px #ffffff17}
+.chess{grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
+.chess button,.chess button:hover:not(:disabled){position:relative;border:none;border-radius:0;opacity:1;padding:0;font:10cqw/1 "Segoe UI Symbol","DejaVu Sans",sans-serif;transform:none;background:var(--sq);min-height:0}
+.chess .light{--sq:#f3e6d0}.chess .dark{--sq:#749390}
+.chess .white{color:white;text-shadow:0 1px 1px #152237;-webkit-text-stroke:1px #152237}
+.chess .black{color:#141b33}
+.chess .last{--sq:#d7d684}
+.chess .pick,.chess button:hover:not(:disabled){box-shadow:inset 0 0 0 4px #f8b72b}
+.chess .legal{background:radial-gradient(circle,#164f47ab 18%,transparent 20%),var(--sq);box-shadow:inset 0 0 0 3px #327665}
+.chess button:before,.chess button:after{font:bold 2.2cqw/1 sans-serif;color:#273448;position:absolute;-webkit-text-stroke:0;text-shadow:none}
+.chess button:before{content:attr(data-rank);left:2px;top:2px}
+.chess button:after{content:attr(data-file);right:2px;bottom:1px}
+.promote,.pawns{flex-wrap:wrap;margin-bottom:12px}
+.promote button,.pawns button{padding:9px 12px}
+.ludo{grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);background:#faf8ff;color:#252441}
+.ludo>div{display:grid;place-items:center;font-size:3.7cqw;line-height:1;min-height:0}
+.track,.yard{border:1px solid #19193444}
+.yard:before{content:'';width:70%;height:70%;background:#ffffffc9;border-radius:10%}
+.ludo .token{margin:4%;font-weight:800;z-index:2;font-size:3cqw;border-radius:50%;box-shadow:0 2px 0 1px #211c36;border:2px solid white}
+.ludo .hot{cursor:pointer;outline:3px solid #11102a;outline-offset:1px;z-index:4}
+.teamlist{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:14px;overflow-wrap:anywhere}
+@media(min-width:761px){.intro{padding-top:clamp(24px,3vw,42px);padding-bottom:clamp(17px,2vw,30px)}}
+@media(max-width:760px){#soloHero{margin:8px auto 0}.toolsdraw .row{gap:6px}.toolsdraw button,.toolsdraw select{padding:8px}.swatches button{padding:0;width:25px;height:25px}.swatches{gap:5px}.intro p{font-size:14px}.filters button{padding:7px 9px}.control small{font-size:13px}.fire{min-width:76px}.chess button:after,.chess button:before{font-size:2.4cqw}.ludo .token{border-width:1px}}

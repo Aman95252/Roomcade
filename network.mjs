@@ -1,11 +1,11 @@
-import {room,join,move,view,tick,remove} from './games.mjs'
+import {room,join,move,view,tick,remove,drawInk} from './games.mjs?v=3'
 const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const makeCode=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(i=>chars[i%32]).join('')
 async function address(code){
- const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('roomcade-v1-'+code))
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('roomcade-v2-'+code))
  return 'rc-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('').slice(0,32)
 }
-export async function connect({host,code,nick,icon,selected,render,error,warn}){
+export async function connect({host,code,nick,icon,selected,render,error,warn,stream}){
  if(!window.Peer)throw Error('Connection library unavailable. Check your internet connection and reload.')
  let stopped=false,ready=false,peer,upstream,clock,reconnect
  const id=await address(code)
@@ -27,10 +27,26 @@ export async function connect({host,code,nick,icon,selected,render,error,warn}){
   deliver(view(local,'host'))
   for(const [id,c] of links)if(c.open)c.send({state:view(local,id)})
  }
+ let lastFrame=0
+ function broadcast(packet){
+  stream(packet)
+  for(const c of links.values())if(c.open)c.send({packet})
+ }
+ function processAction(id,a,notify){
+  const g=local.game
+  if(a.type==='ink'){
+   const ok=drawInk(g,id,a)
+   if(ok)broadcast({serial:g.serial,number:g.number,ink:a.data})
+   else if(ok===false)notify('Canvas full. Undo or clear to continue.')
+   return
+  }
+  const message=move(local,id,a)
+  if(message)notify(message)
+  else if(a.type!=='play'||!g?.sim)publish()
+ }
  function act(action){
   if(host){
-   const issue=move(local,'host',action)
-   if(issue)warn(issue);else publish()
+   processAction('host',action,warn)
   }else if(upstream?.open)upstream.send({action})
   else fail('Lost connection to the host.')
  }
@@ -48,13 +64,12 @@ export async function connect({host,code,nick,icon,selected,render,error,warn}){
     clearTimeout(deadline);links.set(token,c);publish();return
    }
    const a=msg.action
-   if(!a||!['chat','play'].includes(a.type))return
+   if(!a||!['chat','play','ink'].includes(a.type))return
    if(a.type==='chat'){
     if(Date.now()-last<400)return
     last=Date.now()
    }
-   const issue=move(local,token,a)
-   if(issue)c.send({warning:issue});else publish()
+   processAction(token,a,warning=>c.send({warning}))
   })
   function drop(){
    clearTimeout(deadline)
@@ -71,13 +86,22 @@ export async function connect({host,code,nick,icon,selected,render,error,warn}){
   if(host){
    join(local,'host',nick,icon)
    if(selected)act({type:'select',value:selected});else publish()
-   clock=setInterval(()=>{if(tick(local))publish()},200)
+   clock=setInterval(()=>{
+    const change=tick(local)
+    if(change===true)publish()
+    if(change==='frame'&&Date.now()-lastFrame>=60){
+     lastFrame=Date.now()
+     const g=local.game
+     broadcast({serial:g.serial,frame:g.frame})
+    }
+   },33)
   }else{
    upstream=peer.connect(id,{reliable:true,serialization:'json'})
    upstream.on('open',()=>upstream.send({code,nick,icon}))
    upstream.on('data',msg=>{
     if(msg.error)fail(msg.error)
     else if(msg.warning)warn(msg.warning)
+    else if(msg.packet)stream(msg.packet)
     else if(msg.state)deliver(msg.state)
    })
    upstream.on('close',()=>fail('The host closed the room or the connection was lost.'))
